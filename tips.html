@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tips – AquaWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main>
+<h1>Save water</h1>
+<div class="grid">
+  <section class="card"><h2>Small habits, big savings</h2><ul>
+    <li>Use a mug to brush teeth: about 5 litres saved each time.</li>
+    <li>Take a bucket bath or a 5-minute shower instead of 10.</li>
+    <li>Run washing machines only with full loads.</li>
+    <li>Water plants early morning or evening, with a can instead of a hose.</li>
+    <li>Fix leaking taps. One drip per second wastes around 10 litres a day.</li>
+    <li>Reuse RO reject water and rinse water for mopping and plants.</li>
+  </ul></section>
+  <section class="card"><h2>How litres are estimated</h2>
+    <p class="muted">These are rough averages. Real use depends on your taps, flow and fixtures.</p>
+    <div class="scroll"><table id="est"></table></div></section>
+</div>
+<script>
+requireAuth(() => {
+  document.getElementById("est").innerHTML = Object.values(ACTIVITIES)
+    .map(([l, unit, per]) => `<tr><td>${l}</td><td>${per} L per unit (${unit})</td></tr>`).join("");
+});
+</script>
+</main>
+</body></html>

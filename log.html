@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log usage – AquaWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main>
+<h1>Log water usage</h1>
+<p class="card" id="nomem" hidden>Add a household member first on the <a href="household.html">Household page</a>.</p>
+<form id="f" class="card narrow" hidden>
+  <label>Who? <select id="member"></select></label>
+  <label>What did they do? <select id="activity"></select></label>
+  <label><span id="unitLabel">How many?</span> <input id="qty" type="number" step="any" min="0.1" value="1" required></label>
+  <label>Date <input id="day" type="date" required></label>
+  <p class="estimate">Estimated use: <b id="est">0</b> litres</p>
+  <button>Save entry</button>
+</form>
+<script>
+requireAuth(async u => {
+  const ref = userRef(u);
+  const mem = await ref.collection("members").get();
+  if (mem.empty) { document.getElementById("nomem").hidden = false; return; }
+  const f = document.getElementById("f"); f.hidden = false;
+  const $ = id => document.getElementById(id);
+  $("member").innerHTML = mem.docs.map(d => `<option value="${d.id}">${esc(d.data().name)}</option>`).join("");
+  $("activity").innerHTML = Object.entries(ACTIVITIES).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join("");
+  $("day").value = $("day").max = todayStr();
+  const update = () => {
+    const [, unit, per] = ACTIVITIES[$("activity").value];
+    $("unitLabel").textContent = `How many ${unit}?`;
+    $("est").textContent = ((+$("qty").value || 0) * per).toFixed(1);
+  };
+  $("activity").onchange = update; $("qty").oninput = update; update();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const qty = +$("qty").value, per = ACTIVITIES[$("activity").value][2];
+    const sel = $("member");
+    await ref.collection("logs").add({
+      memberId: sel.value, memberName: sel.selectedOptions[0].textContent,
+      activity: $("activity").value, quantity: qty, litres: qty * per, day: $("day").value,
+      created: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    flash(`Saved: ${+(qty * per).toFixed(2)} litres for ${sel.selectedOptions[0].textContent}.`);
+  };
+});
+</script>
+</main>
+</body></html>

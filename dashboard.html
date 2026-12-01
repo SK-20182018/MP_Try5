@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard – AquaWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main>
+<h1>Today's water</h1>
+<p class="card" id="empty" hidden>Start by <a href="household.html">adding your household members</a>.</p>
+<section class="hero card" id="hero">
+  <p class="big"><span id="total">0</span> <small>of <span id="goal">0</span> litres</small></p>
+  <div class="bar"><div id="fill"></div></div>
+  <p id="msg"></p>
+</section>
+<div class="grid">
+  <section class="card"><h2>Last 7 days</h2><canvas id="chart" height="180"></canvas>
+    <p class="muted">Week total: <span id="week">0</span> litres</p></section>
+  <section class="card"><h2>Who used what today</h2><ul class="plain" id="people"></ul></section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+requireAuth(async u => {
+  const ref = userRef(u);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
+  const [prof, mem, logs] = await Promise.all([
+    ref.get(), ref.collection("members").get(),
+    ref.collection("logs").where("day", ">=", dayStr(days[0])).get()
+  ]);
+  const members = mem.docs.map(d => ({ id: d.id, ...d.data() }));
+  const perDay = {}, perMember = {};
+  logs.forEach(d => {
+    const l = d.data();
+    perDay[l.day] = (perDay[l.day] || 0) + l.litres;
+    if (l.day === todayStr()) perMember[l.memberId] = (perMember[l.memberId] || 0) + l.litres;
+  });
+  const total = Math.round(perDay[todayStr()] || 0);
+  const goal = ((prof.data() || {}).goal || 135) * Math.max(members.length, 1);
+  document.getElementById("empty").hidden = members.length > 0;
+  document.getElementById("total").textContent = total;
+  document.getElementById("goal").textContent = goal;
+  document.getElementById("fill").style.width = Math.min(100, total / goal * 100) + "%";
+  document.getElementById("hero").classList.toggle("over", total > goal);
+  document.getElementById("msg").textContent = total > goal
+    ? "You're over today's goal. Shorter showers and full machine loads help."
+    : `${goal - total} litres left in today's goal.`;
+  document.getElementById("week").textContent = Math.round(Object.values(perDay).reduce((a, b) => a + b, 0));
+  document.getElementById("people").innerHTML = members.length
+    ? members.map(m => `<li><span>${esc(m.name)}</span><b>${Math.round(perMember[m.id] || 0)} L</b></li>`).join("")
+    : '<li class="muted">No members yet.</li>';
+  new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: { labels: days.map(d => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" })),
+            datasets: [{ data: days.map(d => Math.round(perDay[dayStr(d)] || 0)), backgroundColor: "#0E7C86", borderRadius: 4 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: "Litres" } } } }
+  });
+});
+</script>
+</main>
+</body></html>

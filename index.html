@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in – AquaWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+<main>
+  <section class="auth">
+    <h1>💧 AquaWise</h1>
+    <p class="lead">Track what your household uses, see where water goes, and stay under your daily goal.</p>
+    <form id="form" class="card">
+      <h2 id="title">Log in</h2>
+      <label>Username <input id="username" required autocomplete="username" pattern="[A-Za-z0-9_.]{3,30}" title="3-30 letters, numbers, _ or ."></label>
+      <label>Password <input id="password" type="password" required minlength="6" autocomplete="current-password"></label>
+      <button id="submit">Log in</button>
+      <p class="alt"><span id="prompt">New here?</span> <a href="#" id="toggle">Create an account</a></p>
+    </form>
+  </section>
+</main>
+<script>
+let registering = false;
+const $ = id => document.getElementById(id);
+auth.onAuthStateChanged(u => { if (u) location.href = "dashboard.html"; });
+$("toggle").onclick = e => {
+  e.preventDefault();
+  registering = !registering;
+  $("title").textContent = $("submit").textContent = registering ? "Create account" : "Log in";
+  $("prompt").textContent = registering ? "Already have an account?" : "New here?";
+  $("toggle").textContent = registering ? "Log in" : "Create an account";
+  $("password").autocomplete = registering ? "new-password" : "current-password";
+};
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  // Firebase signs in with email, so the username becomes a private pseudo-email.
+  const email = $("username").value.trim().toLowerCase() + "@aquawise.app";
+  try {
+    if (registering) await auth.createUserWithEmailAndPassword(email, $("password").value);
+    else await auth.signInWithEmailAndPassword(email, $("password").value);
+  } catch (err) {
+    const m = { "auth/email-already-in-use": "That username is taken. Try another.",
+      "auth/invalid-credential": "Wrong username or password.", "auth/user-not-found": "Wrong username or password.",
+      "auth/wrong-password": "Wrong username or password.", "auth/weak-password": "Password needs 6+ characters.",
+      "auth/operation-not-allowed": "Enable Email/Password sign-in in the Firebase console.",
+      "auth/unauthorized-domain": "Add this website's domain under Firebase Authentication > Settings > Authorized domains." };
+    flash(m[err.code] || err.message);
+  }
+};
+</script>
+</body></html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Household – AquaWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main>
+<h1>Your household</h1>
+<div class="grid">
+  <section class="card"><h2>Members</h2>
+    <ul class="plain" id="list"></ul>
+    <form id="addf" class="inline"><input id="name" placeholder="Member name" required maxlength="40"><button>Add member</button></form>
+  </section>
+  <section class="card"><h2>Daily goal per person</h2>
+    <p class="muted">India's BIS suggests about 135 litres per person per day for domestic use.</p>
+    <form id="goalf" class="inline"><input id="goal" type="number" min="20" max="1000" required><button>Save goal</button></form>
+  </section>
+</div>
+<script>
+requireAuth(async u => {
+  const ref = userRef(u), $ = id => document.getElementById(id);
+  async function load() {
+    const snap = await ref.collection("members").get();
+    $("list").innerHTML = snap.empty ? '<li class="muted">No members yet.</li>'
+      : snap.docs.map(d => `<li><span>${esc(d.data().name)}</span><button class="link" data-id="${d.id}">Remove</button></li>`).join("");
+  }
+  $("goal").value = ((await ref.get()).data() || {}).goal || 135;
+  $("addf").onsubmit = async e => {
+    e.preventDefault();
+    await ref.collection("members").add({ name: $("name").value.trim() });
+    $("name").value = ""; load();
+  };
+  $("goalf").onsubmit = async e => {
+    e.preventDefault();
+    await ref.set({ goal: +$("goal").value }, { merge: true });
+    flash("Daily goal updated.");
+  };
+  $("list").onclick = async e => {
+    const id = e.target.dataset.id;
+    if (!id || !confirm("Remove this member and all their entries?")) return;
+    const logs = await ref.collection("logs").where("memberId", "==", id).get();
+    const batch = db.batch();
+    logs.forEach(d => batch.delete(d.ref));
+    batch.delete(ref.collection("members").doc(id));
+    await batch.commit(); load();
+  };
+  load();
+});
+</script>
+</main>
+</body></html>
