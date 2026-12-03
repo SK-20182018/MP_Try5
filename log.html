@@ -17,41 +17,63 @@
 <header class="top" id="top"></header>
 <main>
 <h1>Log water usage</h1>
+
+<section class="card today">
+  <p class="muted">Estimated water used today</p>
+  <p class="big"><span id="todayTotal">0</span> <small>litres</small></p>
+</section>
+
 <p class="card" id="nomem" hidden>Add a household member first on the <a href="household.html">Household page</a>.</p>
+
 <form id="f" class="card narrow" hidden>
   <label>Who? <select id="member"></select></label>
   <label>What did they do? <select id="activity"></select></label>
-  <label><span id="unitLabel">How many?</span> <input id="qty" type="number" step="any" min="0.1" value="1" required></label>
+  <label><span id="unitLabel">How many?</span>
+    <input id="qty" type="number" step="any" min="0" inputmode="decimal" value="1" required></label>
   <label>Date <input id="day" type="date" required></label>
-  <p class="estimate">Estimated use: <b id="est">0</b> litres</p>
+  <p class="estimate">Estimated use for this entry: <b id="est">0</b> litres</p>
   <button>Save entry</button>
 </form>
+
 <script>
 requireAuth(async u => {
   const ref = userRef(u);
-  const mem = await ref.collection("members").get();
-  if (mem.empty) { document.getElementById("nomem").hidden = false; return; }
-  const f = document.getElementById("f"); f.hidden = false;
   const $ = id => document.getElementById(id);
+
+  // Running total for today (updates after every save)
+  let todayLitres = 0;
+  const showToday = () => $("todayTotal").textContent = +todayLitres.toFixed(1);
+  const todaySnap = await ref.collection("logs").where("day", "==", todayStr()).get();
+  todaySnap.forEach(d => todayLitres += d.data().litres);
+  showToday();
+
+  const mem = await ref.collection("members").get();
+  if (mem.empty) { $("nomem").hidden = false; return; }
+  $("f").hidden = false;
+
   $("member").innerHTML = mem.docs.map(d => `<option value="${d.id}">${esc(d.data().name)}</option>`).join("");
   $("activity").innerHTML = Object.entries(ACTIVITIES).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join("");
   $("day").value = $("day").max = todayStr();
+
   const update = () => {
     const [, unit, per] = ACTIVITIES[$("activity").value];
     $("unitLabel").textContent = `How many ${unit}?`;
-    $("est").textContent = ((+$("qty").value || 0) * per).toFixed(1);
+    $("est").textContent = +((+$("qty").value || 0) * per).toFixed(2);
   };
   $("activity").onchange = update; $("qty").oninput = update; update();
-  f.onsubmit = async e => {
+
+  $("f").onsubmit = async e => {
     e.preventDefault();
     const qty = +$("qty").value, per = ACTIVITIES[$("activity").value][2];
-    const sel = $("member");
+    if (!(qty > 0)) { flash("Please enter an amount greater than 0."); return; }
+    const sel = $("member"), litres = qty * per;
     await ref.collection("logs").add({
       memberId: sel.value, memberName: sel.selectedOptions[0].textContent,
-      activity: $("activity").value, quantity: qty, litres: qty * per, day: $("day").value,
+      activity: $("activity").value, quantity: qty, litres: litres, day: $("day").value,
       created: firebase.firestore.FieldValue.serverTimestamp()
     });
-    flash(`Saved: ${+(qty * per).toFixed(2)} litres for ${sel.selectedOptions[0].textContent}.`);
+    if ($("day").value === todayStr()) { todayLitres += litres; showToday(); }
+    flash(`Saved: ${+litres.toFixed(2)} litres for ${sel.selectedOptions[0].textContent}.`);
   };
 });
 </script>
